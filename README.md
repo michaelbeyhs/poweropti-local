@@ -77,7 +77,7 @@ The renamed keys aren't documented anywhere. They were found by reverse engineer
 2. **The firmware.** I opened the poweropti and wired a 3.3 V USB-UART adapter to the ESP32's GND, TX, RX and GPIO0 pins. Then I dumped the 16 MB flash read-only with `esptool`; nothing was written to the device.
 3. **Disassembly.** The firmware's key table no longer contains `latest_data`. It registers `atad_tsetal` instead. A `getConfig` request on the live device confirmed it.
 
-The full write-up is in the [research notes](docs/index.html). The firmware image itself is not published.
+The full write-up is in the [research notes](https://michaelbeyhs.github.io/poweropti-local/). The firmware image itself is not published.
 
 ## Credits
 
@@ -156,8 +156,8 @@ No. It only reads; the device's cloud connection is untouched.
 
 ## Research notes
 
-[`docs/index.html`](docs/index.html) documents the local API, the cloud interface, how the live data keys were found,
-and security observations. Enable GitHub Pages on the `docs/` folder to read it as a web page.
+**[Read the research notes](https://michaelbeyhs.github.io/poweropti-local/)** for the local API, the cloud interface, how the live data keys were found,
+and security observations. (Source: [`docs/index.html`](docs/index.html).)
 
 ## Disclaimer
 
