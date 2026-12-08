@@ -26,6 +26,22 @@ The poweropti runs an unauthenticated JSON-RPC endpoint at `POST /rpc` on port 8
 | `tnerruc` | `current` | `"? unixtime power 1.8.0 1.8.1 1.8.2 2.8.0"` |
 
 **Try it yourself** (macOS or Linux shell). You don't need the meter's IP: it announces itself on your network as `powerfox.local`.
+This prints a live reading every second (stop with Ctrl-C), with no extra tools needed:
+
+```bash
+while sleep 1; do curl -4s http://powerfox.local/rpc -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getConfig","params":{"key":"tnerruc"}}' | sed -E 's/.*"result":"([^"]*)".*/\1/' | base64 -d | awk '{printf "%5d W   import %.3f kWh   export %.3f kWh\n", $3, $4/1000, $7/1000}'; done
+```
+
+```
+  512 W   import 12345.678 kWh   export 0.000 kWh
+  509 W   import 12345.678 kWh   export 0.000 kWh
+  514 W   import 12345.679 kWh   export 0.000 kWh
+```
+
+It reads `tnerruc`, which returns one line of numbers: `? unixtime power_W 1.8.0 1.8.1 1.8.2 2.8.0` (energy in Wh).
+
+**Full data.** `atad_tsetal` returns the same readings as labelled OBIS frames, plus the meter number
+(needs [`jq`](https://jqlang.org/)):
 
 ```bash
 curl -4s http://powerfox.local/rpc -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getConfig","params":{"key":"atad_tsetal"}}' | jq -r .result | base64 -d | jq -c '.[]'
@@ -43,15 +59,6 @@ Example output (values and meter number replaced):
 | `t` | Unix time of the reading |
 | `m` | Meter number (from the meter itself) |
 | `d[].o` / `d[].v` | OBIS code (hex) and value. `0100010800ff` = 1.8.0 total import, `0100010801ff`/`…02ff` = tariff 1/2, `0100020800ff` = 2.8.0 export (all Wh); `0100100700ff` = 16.7.0 power (W) |
-
-Run it a few times: the power value changes about once a second. Drop the final `-c '.[]'` for pretty-printed output.
-It needs [`jq`](https://jqlang.org/). Without `jq`, `tnerruc` returns the same readings as one line of numbers,
-but without the meter number or OBIS labels:
-
-```bash
-curl -4s http://powerfox.local/rpc -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getConfig","params":{"key":"tnerruc"}}' | sed -E 's/.*"result":"([^"]*)".*/\1/' | base64 -d
-# 0 1796700000 512 12345678 0 0 0   → ?, unix time, power W, 1.8.0, 1.8.1, 1.8.2, 2.8.0 (Wh)
-```
 
 Notes:
 - `-4` matters on macOS: without it, curl waits about 5 s for an IPv6 answer that never comes.
