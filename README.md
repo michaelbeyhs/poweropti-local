@@ -9,8 +9,6 @@ No cloud round-trip, no PRO subscription, no API key.
 [![Read-only](https://img.shields.io/badge/device%20access-read--only-2ea44f)](#how-it-works)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-![latest_data was renamed to atad_tsetal: the same key, spelled backwards](docs/images/rename.svg)
-
 > [!IMPORTANT]
 > **Local access was never removed. It was renamed.**
 > Firmware 2.0.2.x still answers local live-data requests, but the keys are now spelled backwards:
@@ -107,6 +105,19 @@ The entities become unavailable and the log shows `Invalid Parameter`. Please op
 
 **Does this need PRO or an API key?**
 No. These keys are read on the device itself; the PRO `/value` endpoint is a separate feature and isn't used.
+
+**Does it work without internet?**
+Partly. The poweropti doesn't need the powerfox cloud, but it does need network time: its local web server only
+starts once it has synced the clock with `pool.ntp.org`. Tested on firmware 2.0.2.x:
+
+| Situation after a reboot | Local API |
+| --- | --- |
+| Cloud blocked, NTP reachable | ✅ Works, live data as usual |
+| Cloud and NTP blocked | ❌ Port 80 refuses connections (6.5 min observed) |
+| NTP unblocked again | ✅ Came up about 35 s later, cloud still blocked |
+
+So if you cut the poweropti off from the internet, leave NTP open (or answer `pool.ntp.org` with a local NTP server).
+Not tested yet: whether a device that is already running stops serving data when the internet drops later.
 
 **Will it interfere with the powerfox app?**
 No. It only reads; the device's cloud connection is untouched.

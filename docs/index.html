@@ -114,7 +114,6 @@ footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--border
 </div>
 
 <h2 id="live-data">Local live data: renamed, not removed</h2>
-<figure class="hero-img"><img src="images/rename.svg" alt="latest_data and atad_tsetal: the same key spelled backwards" width="1000" height="300"><figcaption>The firmware still serves local live data. Only the key name changed: it is the old name reversed.</figcaption></figure>
 <div class="callout big"><p><strong>The one-line fix:</strong> ask for <code>atad_tsetal</code> instead of <code>latest_data</code> (and <code>tnerruc</code> instead of <code>current</code>). Same endpoint, same format, about one reading per second.</p></div>
 <p>Older app versions read live values locally with <code>getConfig latest_data</code>. Around 2025 this began failing with <code>"Invalid Parameter"</code>, and community reports suspected a remote switch-off. The firmware shows otherwise: the key table no longer contains <code>latest_data</code> at all. It registers the reversed string <code>atad_tsetal</code> instead (and <code>tnerruc</code> for <code>current</code>). Both firmware builds examined do this.</p>
 <div class="table-wrap"><table>
@@ -124,6 +123,14 @@ footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--border
 </table></div>
 <p>The change survives a reboot without cloud access, so it is a firmware change, not a remote setting. <code>enableLocalConnect</code> reads <code>true</code> on the test unit.</p>
 <p><strong>Update rate.</strong> <code>MeterHandler::worker</code> drains the optical port's UART ring buffer, parses complete SML frames and then sleeps for <code>vTaskDelay(5)</code>, about 50 ms at ESP-IDF's default 100 Hz tick. Values therefore change as soon as the electricity meter sends a frame; most SML meters push every 1–4 seconds. The <code>frequency</code> setting (60 s) is the cloud upload interval and does not limit local reads.</p>
+<p><strong>Offline behaviour</strong> (tested after a reboot, with DNS for the IoT Hub, DPS and <code>pool.ntp.org</code> blocked on the router):</p>
+<div class="table-wrap"><table>
+  <tr><th>Situation after a reboot</th><th>Local API</th></tr>
+  <tr><td>Cloud blocked, NTP reachable</td><td>Works; live data as usual (<code>status</code> bit 13, hub session, stays clear)</td></tr>
+  <tr><td>Cloud and NTP blocked</td><td>Device joins WiFi and answers ping, but port 80 refuses connections (observed for 6.5 min)</td></tr>
+  <tr><td>NTP unblocked, cloud still blocked</td><td>Port 80 opened about 35 s later and served live data</td></tr>
+</table></div>
+<p>So the local API depends on network time, not on the powerfox cloud. After the block was lifted the hub session returned within 140 s. Not yet tested: a running device losing internet later.</p>
 <p><strong>Payload</strong> (verified on a live meter; values illustrative, meter number replaced):</p>
 <figure class="hero-img"><img src="images/architecture.svg" alt="Electricity meter to poweropti to Home Assistant over the LAN; cloud unchanged" width="1000" height="340"></figure>
 <pre><code>getConfig atad_tsetal →
