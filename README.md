@@ -28,23 +28,29 @@ The poweropti runs an unauthenticated JSON-RPC endpoint at `POST /rpc` on port 8
 **Try it yourself** (macOS or Linux shell). You don't need the meter's IP: it announces itself on your network as `powerfox.local`.
 
 ```bash
-curl -4s http://powerfox.local/rpc -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getConfig","params":{"key":"tnerruc"}}' | sed -E 's/.*"result":"([^"]*)".*/\1/' | base64 -d
+curl -4s http://powerfox.local/rpc -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getConfig","params":{"key":"atad_tsetal"}}' | jq -r .result | base64 -d | jq -c '.[]'
 ```
 
-```
-0 1796700000 512 12345678 0 0 0
-  │     │       │     │    └─┴─┴─ 1.8.1, 1.8.2, 2.8.0 (Wh)
-  │     │       │     └────────── 1.8.0 total import (Wh)
-  │     │       └──────────────── power (W)
-  │     └──────────────────────── unix time
-  └────────────────────────────── unknown flag
+Example output (values and meter number replaced):
+
+```json
+{"fc":0,"c":1,"t":1796700000,"m":"<meter number>","div":0,"d":[{"o":"0100010800ff","v":"12345678"},{"o":"0100010801ff","v":"0"},{"o":"0100010802ff","v":"0"},{"o":"0100020800ff","v":"0"}]}
+{"fc":0,"c":2,"t":1796700000,"d":[{"o":"0100100700ff","v":"512"}]}
 ```
 
-Run it a few times: the power value changes about once a second. For the full OBIS frames, ask for `atad_tsetal`
-(needs [`jq`](https://jqlang.org/)):
+| Field | Meaning |
+| --- | --- |
+| `t` | Unix time of the reading |
+| `m` | Meter number (from the meter itself) |
+| `d[].o` / `d[].v` | OBIS code (hex) and value. `0100010800ff` = 1.8.0 total import, `0100010801ff`/`…02ff` = tariff 1/2, `0100020800ff` = 2.8.0 export (all Wh); `0100100700ff` = 16.7.0 power (W) |
+
+Run it a few times: the power value changes about once a second. Drop the final `-c '.[]'` for pretty-printed output.
+It needs [`jq`](https://jqlang.org/). Without `jq`, `tnerruc` returns the same readings as one line of numbers,
+but without the meter number or OBIS labels:
 
 ```bash
-curl -4s http://powerfox.local/rpc -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getConfig","params":{"key":"atad_tsetal"}}' | jq -r .result | base64 -d | jq
+curl -4s http://powerfox.local/rpc -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getConfig","params":{"key":"tnerruc"}}' | sed -E 's/.*"result":"([^"]*)".*/\1/' | base64 -d
+# 0 1796700000 512 12345678 0 0 0   → ?, unix time, power W, 1.8.0, 1.8.1, 1.8.2, 2.8.0 (Wh)
 ```
 
 Notes:
