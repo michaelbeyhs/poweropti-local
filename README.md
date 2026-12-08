@@ -39,6 +39,25 @@ The `Content-Type: application/json` header is required; without it the device a
 
 The cloud connection keeps running as before, so the powerfox app still works alongside this integration.
 
+## How this was found
+
+The renamed keys aren't documented anywhere. They were found by reverse engineering, on my own device:
+
+1. **The companion app.** The powerfox Android app's bundled JavaScript shows the local JSON-RPC protocol: `POST /rpc`, `getConfig`, and the old key names.
+2. **The firmware.** I opened the poweropti and wired a 3.3 V USB-UART adapter to the ESP32's GND, TX, RX and GPIO0 pins. Then I dumped the 16 MB flash read-only with `esptool`; nothing was written to the device.
+3. **Disassembly.** The firmware's key table no longer contains `latest_data`. It registers `atad_tsetal` instead. A `getConfig` request on the live device confirmed it.
+
+The full write-up is in the [research notes](docs/index.html). The firmware image itself is not published.
+
+## Credits
+
+- The wiring to reach the ESP32's serial bootloader comes from the simon42 community thread
+  [**Powerfox einmal anders!**](https://community.simon42.com/t/powerfox-einmal-anders/9943), where people opened the
+  poweropti and flashed ESPHome over the same four pins. Thank you for documenting it.
+- Background on the local API breaking came from
+  [PowerFox Poweropti lokal auslesen](https://community.simon42.com/t/powerfox-poweropti-lokal-auslesen/70164) and the
+  [Home Assistant community poweropti thread](https://community.home-assistant.io/t/poweropti-powerfox-powermeter-integration/344450).
+
 Tested against firmware 2.0.2.x (Feb and Sep 2026 builds) with an SML meter.
 
 ## Sensors

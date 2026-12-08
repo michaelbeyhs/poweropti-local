@@ -80,7 +80,7 @@ footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--border
 <header class="hero">
   <p class="kicker">Hardware research notes</p>
   <h1>Inside the powerfox poweropti</h1>
-  <p class="lede">How an ESP32-based smart-meter reader talks to the cloud, why local live data stopped working, and what the firmware reveals about its security.</p>
+  <p class="lede">Reverse engineering the companion app and the extracted firmware: how an ESP32-based smart-meter reader talks to the cloud, why local live data stopped working, and what the firmware reveals about its security.</p>
   <p class="meta">Research on a device I own · Firmware 2.0.2.x (builds of Feb and Sep 2026) · Written December 2026</p>
 </header>
 
@@ -101,6 +101,7 @@ footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--border
     <li><a href="#security">Security findings</a></li>
     <li><a href="#recommendations">Recommendations</a></li>
     <li><a href="#open">Open questions</a></li>
+    <li><a href="#credits">Credits</a></li>
   </ol>
 </nav>
 
@@ -150,10 +151,11 @@ getConfig tnerruc →  "0 1796700000 512 12345678 0 0 0"
 </table></div>
 
 <h2 id="method">Method</h2>
+<p>Everything here comes from reverse engineering two things I own: the powerfox companion app and the firmware extracted from my own poweropti. No vendor documentation or source code was available.</p>
 <ol>
   <li><strong>Network observation</strong> on my own router: DNS lookups and connection tables only. The device validates TLS certificates, so interception was not possible (it rejects an unknown CA).</li>
   <li><strong>Companion app review</strong>: the Android app's bundled JavaScript reveals the local JSON-RPC protocol.</li>
-  <li><strong>Flash dump</strong> over the ESP32's UART bootloader (GND, TX, RX, GPIO0 held low), read with <code>esptool</code> in 256 KB chunks at 115200 baud. Faster rates failed on noisy jumper wires. The chip verified the full image by MD5. Read-only: nothing was ever written to flash.</li>
+  <li><strong>Flash dump</strong> over the ESP32's UART bootloader (GND, TX, RX, GPIO0 held low; wiring as described in the simon42 thread <a href="https://community.simon42.com/t/powerfox-einmal-anders/9943">Powerfox einmal anders!</a>), read with <code>esptool</code> in 256 KB chunks at 115200 baud. Faster rates failed on noisy jumper wires. The chip verified the full image by MD5. Read-only: nothing was ever written to flash.</li>
   <li><strong>Static analysis</strong>: Capstone (Xtensa) disassembly, mapping strings to code through Xtensa literal pools.</li>
   <li><strong>Read-only confirmation</strong> on the live device with <code>getConfig</code> requests.</li>
 </ol>
@@ -292,6 +294,12 @@ getConfig tnerruc →  "0 1796700000 512 12345678 0 0 0"
   <li>Format of the 8 MB <code>storage1</code> log (likely buffered readings with frame counters, resent after outages).</li>
   <li>Whether <code>/value</code> enforces the <code>apiActiveFrom</code>/<code>apiActiveUntil</code> window.</li>
   <li>The full OTA signature verification path (needs decompilation, e.g. Ghidra).</li>
+</ul>
+
+<h2 id="credits">Credits</h2>
+<ul>
+  <li><strong>Wiring:</strong> the simon42 community thread <a href="https://community.simon42.com/t/powerfox-einmal-anders/9943">Powerfox einmal anders!</a>, where people opened the poweropti and flashed ESPHome over the same GND, TX, RX and GPIO0 pins. That made the read-only flash dump possible.</li>
+  <li><strong>Background:</strong> the reports of local data breaking in <a href="https://community.simon42.com/t/powerfox-poweropti-lokal-auslesen/70164">PowerFox Poweropti lokal auslesen</a> and the <a href="https://community.home-assistant.io/t/poweropti-powerfox-powermeter-integration/344450">Home Assistant community poweropti thread</a>.</li>
 </ul>
 
 <footer>
