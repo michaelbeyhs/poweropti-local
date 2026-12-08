@@ -1,7 +1,43 @@
-# poweropti (local) for Home Assistant
+# ⚡ poweropti (local) for Home Assistant
 
-Reads live power and energy from a powerfox **poweropti** directly over your LAN: no cloud, no PRO subscription, no API key.
-The integration only sends read requests (`getConfig`), so it never changes anything on the device.
+**Live power and energy from your powerfox poweropti, read straight over your LAN.**
+No cloud round-trip, no PRO subscription, no API key.
+
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5?logo=homeassistantcommunitystore&logoColor=white)](https://hacs.xyz/docs/faq/custom_repositories/)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-18BCF2?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
+[![Local polling](https://img.shields.io/badge/IoT%20class-local%20polling-2ea44f)](#how-it-works)
+[![Read-only](https://img.shields.io/badge/device%20access-read--only-2ea44f)](#how-it-works)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+![latest_data was renamed to atad_tsetal: the same key, spelled backwards](docs/images/rename.svg)
+
+> [!IMPORTANT]
+> **Local access was never removed. It was renamed.**
+> Firmware 2.0.2.x still answers local live-data requests, but the keys are now spelled backwards:
+> `latest_data` became **`atad_tsetal`** and `current` became **`tnerruc`**.
+> That's why older integrations suddenly got `Invalid Parameter`. Ask for the reversed name and the data is back, updated about once a second.
+
+## How it works
+
+The poweropti runs an unauthenticated JSON-RPC endpoint at `POST /rpc` on port 80. This integration only calls
+`getConfig`, so it never changes anything on the device.
+
+| Key | Was | Returns |
+| --- | --- | --- |
+| `atad_tsetal` | `latest_data` | JSON frames: unix time, meter number, OBIS code/value pairs |
+| `tnerruc` | `current` | `"? unixtime power 1.8.0 1.8.1 1.8.2 2.8.0"` |
+
+**Try it yourself** (replace `<meter-ip>`):
+
+```bash
+curl -s -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getConfig","params":{"key":"atad_tsetal"}}' http://<meter-ip>/rpc | jq -r .result | base64 -d
+```
+
+The `Content-Type: application/json` header is required; without it the device answers `-32600`.
+
+![Meter to poweropti to Home Assistant over the LAN, with the cloud connection unchanged](docs/images/architecture.svg)
+
+The cloud connection keeps running as before, so the powerfox app still works alongside this integration.
 
 Tested against firmware 2.0.2.x (Feb and Sep 2026 builds) with an SML meter.
 
@@ -40,22 +76,21 @@ Give the poweropti a fixed IP (DHCP reservation) in your router so the address d
 
 **Settings → Dashboards → Energy → Add consumption** → pick *Energy import*. For solar, add *Energy export* under *Return to grid*.
 
-## How it works
-
-The poweropti has an unauthenticated JSON-RPC endpoint at `POST /rpc`. Firmware 2.0.2.x renamed the old live-data
-keys to their reversed spellings, which is why older integrations using `latest_data` stopped working:
-
-| Key | Returns |
-| --- | --- |
-| `atad_tsetal` (was `latest_data`) | JSON frames: unix time, meter number, OBIS code/value pairs |
-| `tnerruc` (was `current`) | `"? unixtime power 1.8.0 1.8.1 1.8.2 2.8.0"` |
-
-If a future firmware renames them again, the integration will show as unavailable with an "Invalid Parameter" error in the log.
-
 ## Standalone reader
 
 [`reader/`](reader/) has a dependency-free Python script that logs the same values to daily CSV files and can serve
 the latest reading as JSON, for use without Home Assistant.
+
+## FAQ
+
+**What if a firmware update renames the keys again?**
+The entities become unavailable and the log shows `Invalid Parameter`. Please open an issue with your firmware version.
+
+**Does this need PRO or an API key?**
+No. These keys are read on the device itself; the PRO `/value` endpoint is a separate feature and isn't used.
+
+**Will it interfere with the powerfox app?**
+No. It only reads; the device's cloud connection is untouched.
 
 ## Research notes
 

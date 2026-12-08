@@ -64,6 +64,10 @@ tr:last-child td { border-bottom: 0; }
 nav.toc { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; margin: 0 0 8px; }
 nav.toc ol { margin: 0; padding-left: 20px; columns: 2; column-gap: 32px; }
 @media (max-width: 560px) { nav.toc ol { columns: 1; } }
+figure.hero-img { margin: 0 0 18px; }
+figure.hero-img img { width: 100%; height: auto; display: block; border-radius: 12px; }
+figure.hero-img figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; text-align: center; }
+.callout.big { font-size: 17px; border-left-width: 6px; }
 figure.flow { margin: 0 0 18px; }
 figure.flow svg { width: 100%; height: auto; display: block; }
 figure.flow figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
@@ -87,11 +91,11 @@ footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--border
 <nav class="toc" aria-label="Contents">
   <ol>
     <li><a href="#tldr">Summary</a></li>
+    <li><a href="#live-data">Local live data: renamed, not removed</a></li>
     <li><a href="#device">The device</a></li>
     <li><a href="#method">Method</a></li>
     <li><a href="#firmware">Firmware layout</a></li>
     <li><a href="#local-api">Local API reference</a></li>
-    <li><a href="#live-data">Local live data</a></li>
     <li><a href="#cloud">Cloud interface</a></li>
     <li><a href="#pro">The paid <code>/value</code> API</a></li>
     <li><a href="#security">Security findings</a></li>
@@ -107,6 +111,32 @@ footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--border
   <div class="card"><b>No local authentication</b><p>Anyone on the LAN can read and change settings or factory-reset the device over plain HTTP.</p></div>
   <div class="card"><b>No hardware protection</b><p>Flash encryption and Secure Boot are off; the firmware and settings can be read over the serial port.</p></div>
 </div>
+
+<h2 id="live-data">Local live data: renamed, not removed</h2>
+<figure class="hero-img"><img src="images/rename.svg" alt="latest_data and atad_tsetal: the same key spelled backwards" width="1000" height="300"><figcaption>The firmware still serves local live data. Only the key name changed: it is the old name reversed.</figcaption></figure>
+<div class="callout big"><p><strong>The one-line fix:</strong> ask for <code>atad_tsetal</code> instead of <code>latest_data</code> (and <code>tnerruc</code> instead of <code>current</code>). Same endpoint, same format, about one reading per second.</p></div>
+<p>Older app versions read live values locally with <code>getConfig latest_data</code>. Around 2025 this began failing with <code>"Invalid Parameter"</code>, and community reports suspected a remote switch-off. The firmware shows otherwise: the key table no longer contains <code>latest_data</code> at all. It registers the reversed string <code>atad_tsetal</code> instead (and <code>tnerruc</code> for <code>current</code>). Both firmware builds examined do this.</p>
+<div class="table-wrap"><table>
+  <tr><th>Request</th><th>Response</th></tr>
+  <tr><td><code>getConfig latest_data</code></td><td>HTTP 500, <code>{"code":1,"message":"Invalid Parameter"}</code></td></tr>
+  <tr><td><code>getConfig atad_tsetal</code></td><td>HTTP 200, accepted</td></tr>
+</table></div>
+<p>The change survives a reboot without cloud access, so it is a firmware change, not a remote setting. <code>enableLocalConnect</code> reads <code>true</code> on the test unit.</p>
+<p><strong>Update rate.</strong> <code>MeterHandler::worker</code> drains the optical port's UART ring buffer, parses complete SML frames and then sleeps for <code>vTaskDelay(5)</code>, about 50 ms at ESP-IDF's default 100 Hz tick. Values therefore change as soon as the electricity meter sends a frame; most SML meters push every 1–4 seconds. The <code>frequency</code> setting (60 s) is the cloud upload interval and does not limit local reads.</p>
+<p><strong>Payload</strong> (verified on a live meter; values illustrative, meter number replaced):</p>
+<figure class="hero-img"><img src="images/architecture.svg" alt="Electricity meter to poweropti to Home Assistant over the LAN; cloud unchanged" width="1000" height="340"></figure>
+<pre><code>getConfig atad_tsetal →
+[{"fc":0,"c":1,"t":1796700000,"m":"&lt;meter number&gt;","div":0,
+  "d":[{"o":"0100010800ff","v":"12345678"},   // 1.8.0 import, Wh
+       {"o":"0100010801ff","v":"0"},          // 1.8.1 tariff 1
+       {"o":"0100010802ff","v":"0"},          // 1.8.2 tariff 2
+       {"o":"0100020800ff","v":"0"}]},        // 2.8.0 export
+ {"fc":0,"c":2,"t":1796700000,
+  "d":[{"o":"0100100700ff","v":"512"}]}]      // 16.7.0 power, W
+
+getConfig tnerruc →  "0 1796700000 512 12345678 0 0 0"
+                     (?, unix time, power W, 1.8.0, 1.8.1, 1.8.2, 2.8.0)</code></pre>
+<p><strong>Measured rate:</strong> polling <code>tnerruc</code> for 60 s gave 52 new readings, one per meter frame (timestamps 1–2 s apart, about 1.15 s on average), with about 190 ms response time and no errors. Energy rose by about 12 Wh/min at about 600 W, which fits Wh units.</p>
 
 <h2 id="device">The device</h2>
 <p>The poweropti clips onto the optical interface of a German electricity meter and forwards readings over WiFi to the vendor's cloud. The vendor's app shows live values; a paid "PRO" tier adds a documented local HTTP endpoint (<code>GET /value</code>).</p>
@@ -192,29 +222,6 @@ footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--border
 
 <h3>PRO endpoint: <code>GET /value</code></h3>
 <p>Returns a timestamp and the OBIS values 1.7.0 (power), 1.8.0/1.8.1/1.8.2 (import energy, total and tariffs) and 2.8.0 (export). It requires an <code>X-API-KEY</code> header (also accepted lowercase). Responses carry <code>Access-Control-Allow-Origin: *</code>. A wrong key gives 401, a malformed request 400.</p>
-
-<h2 id="live-data">Local live data</h2>
-<p>Older app versions read live values locally with <code>getConfig latest_data</code>. Around 2025 this began failing with <code>"Invalid Parameter"</code>, and community reports suspected a remote switch-off. The firmware shows otherwise: the key table no longer contains <code>latest_data</code> at all. It registers the reversed string <code>atad_tsetal</code> instead (and <code>tnerruc</code> for <code>current</code>). Both firmware builds examined do this.</p>
-<div class="table-wrap"><table>
-  <tr><th>Request</th><th>Response</th></tr>
-  <tr><td><code>getConfig latest_data</code></td><td>HTTP 500, <code>{"code":1,"message":"Invalid Parameter"}</code></td></tr>
-  <tr><td><code>getConfig atad_tsetal</code></td><td>HTTP 200, accepted</td></tr>
-</table></div>
-<p>The change survives a reboot without cloud access, so it is a firmware change, not a remote setting. <code>enableLocalConnect</code> reads <code>true</code> on the test unit.</p>
-<p><strong>Update rate.</strong> <code>MeterHandler::worker</code> drains the optical port's UART ring buffer, parses complete SML frames and then sleeps for <code>vTaskDelay(5)</code>, about 50 ms at ESP-IDF's default 100 Hz tick. Values therefore change as soon as the electricity meter sends a frame; most SML meters push every 1–4 seconds. The <code>frequency</code> setting (60 s) is the cloud upload interval and does not limit local reads.</p>
-<p><strong>Payload</strong> (verified on a live meter; values illustrative, meter number replaced):</p>
-<pre><code>getConfig atad_tsetal →
-[{"fc":0,"c":1,"t":1796700000,"m":"&lt;meter number&gt;","div":0,
-  "d":[{"o":"0100010800ff","v":"12345678"},   // 1.8.0 import, Wh
-       {"o":"0100010801ff","v":"0"},          // 1.8.1 tariff 1
-       {"o":"0100010802ff","v":"0"},          // 1.8.2 tariff 2
-       {"o":"0100020800ff","v":"0"}]},        // 2.8.0 export
- {"fc":0,"c":2,"t":1796700000,
-  "d":[{"o":"0100100700ff","v":"512"}]}]      // 16.7.0 power, W
-
-getConfig tnerruc →  "0 1796700000 512 12345678 0 0 0"
-                     (?, unix time, power W, 1.8.0, 1.8.1, 1.8.2, 2.8.0)</code></pre>
-<p><strong>Measured rate:</strong> polling <code>tnerruc</code> for 60 s gave 52 new readings, one per meter frame (timestamps 1–2 s apart, about 1.15 s on average), with about 190 ms response time and no errors. Energy rose by about 12 Wh/min at about 600 W, which fits Wh units.</p>
 
 <h2 id="cloud">Cloud interface</h2>
 <figure class="flow">

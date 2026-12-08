@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 340" width="1000" height="340" role="img" aria-label="Electricity meter to poweropti to Home Assistant over the local network; the cloud path stays as it is">
+<defs>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10z" class="ag"/></marker>
+<marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10z" class="am"/></marker>
+</defs>
+<style>
+.bg{fill:#fbfaf8;stroke:#e6e2db} .card{fill:#ffffff;stroke:#ded9d0} .hl{fill:#fff3ea;stroke:#f08a4b;stroke-width:2}
+.ha{fill:#e9f5fd;stroke:#3a9fdb;stroke-width:2} .t{font:700 17px system-ui,-apple-system,Segoe UI,sans-serif;fill:#1d1d1b;text-anchor:middle}
+.s{font:500 13px system-ui,sans-serif;fill:#6d6a64;text-anchor:middle} .code{font:600 13px ui-monospace,Menlo,monospace;fill:#2b7a22;text-anchor:middle}
+.lan{stroke:#2fa84f;stroke-width:4;fill:none} .cl{stroke:#a9a49b;stroke-width:2.5;stroke-dasharray:7 6;fill:none}
+.ag{fill:#2fa84f} .am{fill:#a9a49b} .pill{fill:#e3f4e1} .pt{font:700 12px system-ui,sans-serif;fill:#2b7a22;text-anchor:middle;letter-spacing:.06em}
+.icon{fill:none;stroke:#1d1d1b;stroke-width:2} .eye{fill:#c2410c}
+@media (prefers-color-scheme: dark){
+.bg{fill:#171614;stroke:#302e2a} .card{fill:#211f1c;stroke:#3a3732} .hl{fill:#2c2019;stroke:#f08a4b} .ha{fill:#14283a;stroke:#5bb4ea}
+.t{fill:#ecebe7} .s{fill:#a3a19b} .code{fill:#9fe08f} .pill{fill:#1c3019} .pt{fill:#9fe08f} .icon{stroke:#ecebe7} .cl{stroke:#6b665e} .am{fill:#6b665e}}
+</style>
+<rect class="bg" x="1" y="1" width="998" height="338" rx="18"/>
+<!-- meter -->
+<rect class="card" x="40" y="150" width="190" height="130" rx="14"/>
+<rect class="icon" x="100" y="168" width="70" height="44" rx="6"/><circle class="eye" cx="135" cy="190" r="7"/>
+<text class="t" x="135" y="240">Electricity meter</text><text class="s" x="135" y="260">optical port · SML</text>
+<!-- poweropti -->
+<rect class="hl" x="330" y="150" width="200" height="130" rx="14"/>
+<circle class="icon" cx="430" cy="188" r="18"/><path class="icon" d="M421,188 a9,9 0 0 1 18,0"/>
+<text class="t" x="430" y="240">poweropti</text><text class="s" x="430" y="260">ESP32 · WiFi · port 80</text>
+<!-- HA -->
+<rect class="ha" x="760" y="150" width="200" height="130" rx="14"/>
+<path class="icon" d="M835,206 l25,-22 l25,22 v16 h-50z"/><circle class="icon" cx="860" cy="204" r="5"/>
+<text class="t" x="860" y="240">Home Assistant</text><text class="s" x="860" y="260">or the standalone reader</text>
+<!-- cloud -->
+<rect class="card" x="540" y="24" width="250" height="78" rx="14"/>
+<path class="icon" d="M566,74 h40 a12,12 0 0 0 0,-24 a16,16 0 0 0 -30,-2 a11,11 0 0 0 -10,26z"/>
+<text class="t" x="632" y="58" text-anchor="start" style="text-anchor:start">powerfox cloud</text><text class="s" x="632" y="80" style="text-anchor:start">app keeps working</text>
+<!-- links -->
+<path class="lan" d="M230,215 H322" marker-end="url(#g)"/>
+<text class="s" x="276" y="204">IR, ~1.15 s</text>
+<path class="lan" d="M530,215 H752" marker-end="url(#g)"/>
+<rect class="pill" x="575" y="226" width="132" height="24" rx="12"/><text class="pt" x="641" y="243">LOCAL · READ-ONLY</text>
+<text class="code" x="641" y="204">getConfig atad_tsetal</text>
+<path class="cl" d="M470,150 C470,90 500,63 532,63" marker-end="url(#m)"/>
+<text class="s" x="420" y="100" text-anchor="end">Azure IoT Hub, unchanged</text>
+</svg>
