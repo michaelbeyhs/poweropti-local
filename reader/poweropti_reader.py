@@ -7,8 +7,8 @@ local HTTP port (e.g. for a Home Assistant REST sensor).
 
 Standard library only. Python 3.8+.
 
-    python3 poweropti_reader.py --host <meter-ip>
-    python3 poweropti_reader.py --host poweropti.local --serve 8099 --quiet
+    python3 poweropti_reader.py                      # finds powerfox.local via mDNS
+    python3 poweropti_reader.py --host <meter-ip> --serve 8099 --quiet
 """
 import argparse
 import base64
@@ -18,6 +18,7 @@ import http.server
 import json
 import os
 import signal
+import socket
 import sys
 import threading
 import time
@@ -41,10 +42,26 @@ FIELDS = ["time", "unix", "power_w", "import_wh", "import_t1_wh", "import_t2_wh"
 
 class Meter:
     def __init__(self, host, timeout=5.0):
-        self.url = f"http://{host}/rpc"
+        self.host = host
         self.timeout = timeout
+        self._ip = None
+
+    @property
+    def url(self):
+        # Resolve once, IPv4 only: on macOS an mDNS name like powerfox.local
+        # otherwise waits ~5 s for an IPv6 answer on every request.
+        if self._ip is None:
+            self._ip = socket.getaddrinfo(self.host, 80, socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
+        return f"http://{self._ip}/rpc"
 
     def get_config(self, key):
+        try:
+            return self._get_config(key)
+        except (urllib.error.URLError, OSError):
+            self._ip = None  # re-resolve next time, the IP may have changed
+            raise
+
+    def _get_config(self, key):
         body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "getConfig",
                            "params": {"key": key}}).encode()
         req = urllib.request.Request(self.url, data=body, method="POST", headers={
@@ -152,7 +169,7 @@ def serve(state, port, bind):
 
 def main():
     ap = argparse.ArgumentParser(description="Read live values from a poweropti over the LAN (read-only).")
-    ap.add_argument("--host", default=os.environ.get("POWEROPTI_HOST", "poweropti.local"),
+    ap.add_argument("--host", default=os.environ.get("POWEROPTI_HOST", "powerfox.local"),
                     help="meter IP or hostname (env POWEROPTI_HOST)")
     ap.add_argument("--interval", type=float, default=1.0, help="poll interval in seconds (default 1)")
     ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"),

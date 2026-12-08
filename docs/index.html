@@ -187,7 +187,7 @@ getConfig tnerruc →  "0 1796700000 512 12345678 0 0 0"
 
 <h3>JSON-RPC: <code>POST /rpc</code></h3>
 <p>JSON-RPC 2.0. The header <code>Content-Type: application/json</code> is required; otherwise the server answers <code>-32600</code>. String values are base64-encoded in both directions.</p>
-<pre><code>curl -s -H 'Content-Type: application/json' -X POST http://&lt;device-ip&gt;/rpc \
+<pre><code>curl -4s -H 'Content-Type: application/json' -X POST http://powerfox.local/rpc \
   -d '{"jsonrpc":"2.0","id":1,"method":"getConfig","params":{"key":"meter_protocol"}}'
 # {"jsonrpc":"2.0","id":1,"result":"U01M"}   → base64 of "SML"</code></pre>
 <div class="table-wrap"><table>

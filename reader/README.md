@@ -8,8 +8,10 @@ Standard library only, Python 3.8+.
 ## Use
 
 ```bash
-python3 poweropti_reader.py --host <meter-ip>
+python3 poweropti_reader.py
 ```
+
+It finds the meter as `powerfox.local` via mDNS. If that doesn't resolve on your system, pass `--host <meter-ip>`.
 
 Each new reading is printed and appended to `data/poweropti-YYYY-MM-DD.csv`:
 
@@ -20,7 +22,7 @@ time,unix,power_w,import_wh,import_t1_wh,import_t2_wh,export_wh
 
 | Option | Meaning |
 | --- | --- |
-| `--host` | Meter IP or hostname (default `poweropti.local`, or env `POWEROPTI_HOST`) |
+| `--host` | Meter IP or hostname (default `powerfox.local`, or env `POWEROPTI_HOST`) |
 | `--interval` | Poll interval in seconds (default 1; the meter sends a new frame about every 1.15 s) |
 | `--out DIR` | CSV directory (default `reader/data`) |
 | `--no-csv` | Don't write CSV files |
@@ -34,7 +36,7 @@ On network errors it retries with backoff (up to 60 s) and keeps running. Stop i
 ## JSON endpoint
 
 ```bash
-python3 poweropti_reader.py --host <meter-ip> --serve 8099 --quiet
+python3 poweropti_reader.py --serve 8099 --quiet
 curl http://127.0.0.1:8099/latest
 ```
 

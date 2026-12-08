@@ -25,13 +25,32 @@ The poweropti runs an unauthenticated JSON-RPC endpoint at `POST /rpc` on port 8
 | `atad_tsetal` | `latest_data` | JSON frames: unix time, meter number, OBIS code/value pairs |
 | `tnerruc` | `current` | `"? unixtime power 1.8.0 1.8.1 1.8.2 2.8.0"` |
 
-**Try it yourself** (replace `<meter-ip>`):
+**Try it yourself** (macOS or Linux shell). You don't need the meter's IP: it announces itself on your network as `powerfox.local`.
 
 ```bash
-curl -s -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getConfig","params":{"key":"atad_tsetal"}}' http://<meter-ip>/rpc | jq -r .result | base64 -d
+curl -4s http://powerfox.local/rpc -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getConfig","params":{"key":"tnerruc"}}' | sed -E 's/.*"result":"([^"]*)".*/\1/' | base64 -d
 ```
 
-The `Content-Type: application/json` header is required; without it the device answers `-32600`.
+```
+0 1796700000 512 12345678 0 0 0
+  │     │       │     │    └─┴─┴─ 1.8.1, 1.8.2, 2.8.0 (Wh)
+  │     │       │     └────────── 1.8.0 total import (Wh)
+  │     │       └──────────────── power (W)
+  │     └──────────────────────── unix time
+  └────────────────────────────── unknown flag
+```
+
+Run it a few times: the power value changes about once a second. For the full OBIS frames, ask for `atad_tsetal`
+(needs [`jq`](https://jqlang.org/)):
+
+```bash
+curl -4s http://powerfox.local/rpc -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"getConfig","params":{"key":"atad_tsetal"}}' | jq -r .result | base64 -d | jq
+```
+
+Notes:
+- `-4` matters on macOS: without it, curl waits about 5 s for an IPv6 answer that never comes.
+- `.local` names work out of the box on macOS and Windows 10+. On Linux you need Avahi (`nss-mdns`); otherwise use the IP from your router.
+- The `Content-Type: application/json` header is required; without it the device answers `-32600`.
 
 ![Meter to poweropti to Home Assistant over the LAN, with the cloud connection unchanged](docs/images/architecture.svg)
 
