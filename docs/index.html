@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside the poweropti</title>
+<meta name="description" content="Notes on local data access, firmware structure and security of the powerfox poweropti smart-meter reader (ESP32).">
+<style>
+:root {
+  --bg: #fbfaf8; --surface: #ffffff; --text: #1d1d1b; --muted: #5f5e5a; --border: #e3e1dc;
+  --accent: #c2410c; --accent-soft: #fdf0e8; --code-bg: #f3f1ec;  --high: #b54708; --high-bg: #fef3e6;
+  --med: #8a6d00; --med-bg: #fdf7dc; --low: #3e6b2f; --low-bg: #eaf4e4; --info: #1f5f99; --info-bg: #e7f1fb;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161614; --surface: #1e1e1b; --text: #ecebe7; --muted: #a3a19b; --border: #34332f;
+    --accent: #f08a4b; --accent-soft: #2c2019; --code-bg: #262622;  --high: #ffb36b; --high-bg: #35261a;
+    --med: #e8cc63; --med-bg: #322c16; --low: #9fd38a; --low-bg: #1f2d1a; --info: #8cc2f5; --info-bg: #182736;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161614; --surface: #1e1e1b; --text: #ecebe7; --muted: #a3a19b; --border: #34332f;
+  --accent: #f08a4b; --accent-soft: #2c2019; --code-bg: #262622;  --high: #ffb36b; --high-bg: #35261a;
+  --med: #e8cc63; --med-bg: #322c16; --low: #9fd38a; --low-bg: #1f2d1a; --info: #8cc2f5; --info-bg: #182736;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.65 ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+main { max-width: 860px; margin: 0 auto; padding: 48px 16px 96px; }
+header.hero { border-bottom: 1px solid var(--border); padding-bottom: 28px; margin-bottom: 32px; }
+.kicker { color: var(--accent); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; font-size: 13px; margin: 0 0 8px; }
+h1 { font-size: clamp(30px, 5vw, 42px); line-height: 1.15; margin: 0 0 14px; letter-spacing: -.01em; }
+.lede { font-size: 18px; color: var(--muted); margin: 0; }
+.meta { margin-top: 16px; font-size: 14px; color: var(--muted); }
+h2 { font-size: 24px; margin: 56px 0 12px; padding-top: 8px; letter-spacing: -.005em; }
+h3 { font-size: 18px; margin: 32px 0 8px; }
+p, ul, ol { margin: 0 0 14px; }
+li { margin: 4px 0; }
+a { color: var(--accent); }
+code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .9em; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); border: 1px solid var(--border); padding: 14px 16px; border-radius: 8px; overflow-x: auto; line-height: 1.5; }
+pre code { background: none; padding: 0; }
+.table-wrap { overflow-x: auto; margin: 0 0 18px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+th { font-weight: 600; background: var(--code-bg); }
+tr:last-child td { border-bottom: 0; }
+.callout { border: 1px solid var(--border); border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 14px 16px; border-radius: 8px; margin: 0 0 18px; }
+.callout.info { border-left-color: var(--info); background: var(--info-bg); }
+.callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+.tldr { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 0 0 18px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.card b { display: block; margin-bottom: 4px; }
+.card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+.sev { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.sev.high { color: var(--high); background: var(--high-bg); }
+.sev.med { color: var(--med); background: var(--med-bg); }
+.sev.low { color: var(--low); background: var(--low-bg); }
+.sev.info { color: var(--info); background: var(--info-bg); }
+nav.toc { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; margin: 0 0 8px; }
+nav.toc ol { margin: 0; padding-left: 20px; columns: 2; column-gap: 32px; }
+@media (max-width: 560px) { nav.toc ol { columns: 1; } }
+figure.flow { margin: 0 0 18px; }
+figure.flow svg { width: 100%; height: auto; display: block; }
+figure.flow figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
+footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 14px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+
+<header class="hero">
+  <p class="kicker">Hardware research notes</p>
+  <h1>Inside the powerfox poweropti</h1>
+  <p class="lede">How an ESP32-based smart-meter reader talks to the cloud, why local live data stopped working, and what the firmware reveals about its security.</p>
+  <p class="meta">Research on a device I own · Firmware 2.0.2.x (builds of Feb and Sep 2026) · Written December 2026</p>
+</header>
+
+<div class="callout">
+  <p><strong>Scope.</strong> All work was done on my own device, on my own network. No firmware image, keys, credentials or device identifiers are published here. Nothing was sent to the vendor's servers beyond the device's normal traffic. Unlocking paid features is deliberately not covered.</p>
+</div>
+
+<nav class="toc" aria-label="Contents">
+  <ol>
+    <li><a href="#tldr">Summary</a></li>
+    <li><a href="#device">The device</a></li>
+    <li><a href="#method">Method</a></li>
+    <li><a href="#firmware">Firmware layout</a></li>
+    <li><a href="#local-api">Local API reference</a></li>
+    <li><a href="#live-data">Local live data</a></li>
+    <li><a href="#cloud">Cloud interface</a></li>
+    <li><a href="#pro">The paid <code>/value</code> API</a></li>
+    <li><a href="#security">Security findings</a></li>
+    <li><a href="#recommendations">Recommendations</a></li>
+    <li><a href="#open">Open questions</a></li>
+  </ol>
+</nav>
+
+<h2 id="tldr">Summary</h2>
+<div class="tldr">
+  <div class="card"><b>Local data still works</b><p>The old local key <code>latest_data</code> was renamed to its reversed spelling. The meter still answers on the new name.</p></div>
+  <div class="card"><b>Fast enough for live use</b><p>The firmware processes optical-port data about every 50 ms. The real rate is set by the electricity meter, typically 1–4 s.</p></div>
+  <div class="card"><b>No local authentication</b><p>Anyone on the LAN can read and change settings or factory-reset the device over plain HTTP.</p></div>
+  <div class="card"><b>No hardware protection</b><p>Flash encryption and Secure Boot are off; the firmware and settings can be read over the serial port.</p></div>
+</div>
+
+<h2 id="device">The device</h2>
+<p>The poweropti clips onto the optical interface of a German electricity meter and forwards readings over WiFi to the vendor's cloud. The vendor's app shows live values; a paid "PRO" tier adds a documented local HTTP endpoint (<code>GET /value</code>).</p>
+<div class="table-wrap"><table>
+  <tr><th>Part</th><th>Detail</th></tr>
+  <tr><td>SoC</td><td>ESP32-D0WD rev 1.0, dual core</td></tr>
+  <tr><td>Flash</td><td>16 MB ISSI SPI flash</td></tr>
+  <tr><td>Network</td><td>WiFi only; TCP port 80 open; mDNS service <code>powerfox</code> (<code>_http._tcp</code>)</td></tr>
+  <tr><td>Meter link</td><td>Optical IR head on UART; SML auto-detected (other protocols supported)</td></tr>
+  <tr><td>Cloud</td><td>Microsoft Azure IoT Hub over MQTT/TLS, provisioned through Azure DPS</td></tr>
+</table></div>
+
+<h2 id="method">Method</h2>
+<ol>
+  <li><strong>Network observation</strong> on my own router: DNS lookups and connection tables only. The device validates TLS certificates, so interception was not possible (it rejects an unknown CA).</li>
+  <li><strong>Companion app review</strong>: the Android app's bundled JavaScript reveals the local JSON-RPC protocol.</li>
+  <li><strong>Flash dump</strong> over the ESP32's UART bootloader (GND, TX, RX, GPIO0 held low), read with <code>esptool</code> in 256 KB chunks at 115200 baud. Faster rates failed on noisy jumper wires. The chip verified the full image by MD5. Read-only: nothing was ever written to flash.</li>
+  <li><strong>Static analysis</strong>: Capstone (Xtensa) disassembly, mapping strings to code through Xtensa literal pools.</li>
+  <li><strong>Read-only confirmation</strong> on the live device with <code>getConfig</code> requests.</li>
+</ol>
+
+<h2 id="firmware">Firmware layout</h2>
+<p>No flash encryption, no Secure Boot, and the NVS key partition is empty, so all partitions below could be read and analysed.</p>
+<div class="table-wrap"><table>
+  <tr><th>Partition</th><th>Offset</th><th>Size</th><th>Contents</th></tr>
+  <tr><td>bootloader</td><td><code>0x1000</code></td><td></td><td>ESP-IDF v4.0-era second-stage bootloader</td></tr>
+  <tr><td>nvs</td><td><code>0xa000</code></td><td>16 KB</td><td>WiFi credentials and settings</td></tr>
+  <tr><td>otadata</td><td><code>0xe000</code></td><td></td><td>Selects the active app slot</td></tr>
+  <tr><td>ota_0</td><td><code>0x20000</code></td><td>2 MB</td><td>Active app: project <code>powerfox</code>, ESP-IDF v5.5, built Sep 2026</td></tr>
+  <tr><td>ota_1</td><td><code>0x220000</code></td><td>2 MB</td><td>Previous app, built Feb 2026</td></tr>
+  <tr><td>nvs_key</td><td><code>0x420000</code></td><td></td><td>Empty, so NVS encryption is off</td></tr>
+  <tr><td>storage1</td><td><code>0x421000</code></td><td>8 MB</td><td>Structured records with frame counters; likely the offline reading buffer</td></tr>
+  <tr><td>storage2</td><td><code>0xc21000</code></td><td>24 KB</td><td>Empty NVS area</td></tr>
+</table></div>
+<p><strong>Software stack.</strong> The C++ app (<code>pwrfox::system::*</code>) is split into <code>BootManager</code>, <code>ConfigManager</code>, <code>MeterHandler</code>, <code>MeterStorage</code>, <code>IotManager</code> and <code>UpdManager</code>. The cloud side uses Microsoft's <em>Azure IoT middleware for FreeRTOS</em> (<code>c/1.2.0-beta.1</code>) on <em>Azure SDK for C</em> 1.6.0-beta.1 and coreMQTT. The local web server is a small custom implementation, not ESP-IDF's <code>esp_http_server</code>.</p>
+
+<h2 id="local-api">Local API reference</h2>
+<p>Everything runs over plain HTTP on port 80, without authentication.</p>
+
+<h3>JSON-RPC: <code>POST /rpc</code></h3>
+<p>JSON-RPC 2.0. The header <code>Content-Type: application/json</code> is required; otherwise the server answers <code>-32600</code>. String values are base64-encoded in both directions.</p>
+<pre><code>curl -s -H 'Content-Type: application/json' -X POST http://&lt;device-ip&gt;/rpc \
+  -d '{"jsonrpc":"2.0","id":1,"method":"getConfig","params":{"key":"meter_protocol"}}'
+# {"jsonrpc":"2.0","id":1,"result":"U01M"}   → base64 of "SML"</code></pre>
+<div class="table-wrap"><table>
+  <tr><th>Method</th><th>Parameters</th><th>Notes</th></tr>
+  <tr><td><code>getConfig</code></td><td><code>{"key": K}</code></td><td>Unknown or write-only keys return <code>"Invalid Parameter"</code> (HTTP 500)</td></tr>
+  <tr><td><code>setConfig</code></td><td><code>{"key": K, "val": base64}</code></td><td>Writes a setting; returns <code>true</code></td></tr>
+  <tr><td><code>call</code></td><td><code>{"method": M}</code></td><td>Runs a command; unknown commands return <code>false</code></td></tr>
+</table></div>
+
+<h3><code>call</code> commands (complete list from the firmware table)</h3>
+<div class="table-wrap"><table>
+  <tr><th>Command</th><th>Effect</th></tr>
+  <tr><td><code>scan</code></td><td>WiFi scan; results appear in <code>ap0</code>…<code>ap19</code> and <code>ap_count</code></td></tr>
+  <tr><td><code>reboot</code></td><td>Restarts the device</td></tr>
+  <tr><td><code>reset</code></td><td><strong>Factory reset</strong> (<code>configReset</code>). Destructive.</td></tr>
+  <tr><td><code>iron</code> / <code>iroff</code></td><td>Switch the optical head's IR LED on or off</td></tr>
+</table></div>
+
+<h3>Configuration keys</h3>
+<p>From the firmware's key table, checked against the device with read-only requests:</p>
+<div class="table-wrap"><table>
+  <tr><th>Key</th><th>Readable</th><th>Meaning</th></tr>
+  <tr><td><code>atad_tsetal</code></td><td>yes</td><td>Latest meter data, formerly <code>latest_data</code> (see below)</td></tr>
+  <tr><td><code>tnerruc</code></td><td>yes</td><td>Current values, formerly <code>current</code></td></tr>
+  <tr><td><code>status</code></td><td>yes</td><td>Bit field; bit 13 (<code>0x2000</code>) = cloud session up; bits 2/7/16/18 appear once meter data arrives</td></tr>
+  <tr><td><code>box_id</code>, <code>iotDevId</code></td><td>yes</td><td>Device ID (the WiFi MAC address)</td></tr>
+  <tr><td><code>meter_protocol</code>, <code>meter_id</code></td><td>yes</td><td>Detected protocol (e.g. <code>SML</code>) and the meter's serial number</td></tr>
+  <tr><td><code>boot_state</code>, <code>wifi_rssi</code></td><td>yes</td><td>Boot state (<code>READY</code>) and signal strength</td></tr>
+  <tr><td><code>ap0</code>…<code>ap19</code>, <code>ap_count</code></td><td>yes</td><td>Scanned SSIDs (no passwords)</td></tr>
+  <tr><td><code>desired_data</code></td><td>yes</td><td>Data mode, <code>BASE</code> or <code>EXT</code></td></tr>
+  <tr><td><code>enableLocalConnect</code></td><td>yes</td><td>Boolean set by the cloud</td></tr>
+  <tr><td><code>frequency</code>, <code>multical_period</code></td><td>yes</td><td>Cloud send interval (s) and Kamstrup Multical polling period</td></tr>
+  <tr><td><code>baud_rate</code>, <code>baud_config</code>, <code>dac_voltage</code>, <code>unsigned_activepower</code>, <code>flash_freq</code></td><td>yes</td><td>Optical port and hardware tuning</td></tr>
+  <tr><td><code>cert_page</code>, <code>cert_ref</code>, <code>cert_valid</code>, <code>client_cn</code></td><td>yes</td><td>Client-certificate state (unused on this unit)</td></tr>
+  <tr><td><code>iotHost</code>, <code>globalprov_uri</code>, <code>idscope</code></td><td>yes</td><td>Cloud hub host, provisioning host, DPS ID scope</td></tr>
+  <tr><td><code>apiKey</code>, <code>apiActiveFrom</code>, <code>apiActiveUntil</code></td><td>yes</td><td>PRO <code>/value</code> entitlement (empty / 0 without PRO)</td></tr>
+  <tr><td><code>conn_host</code>, <code>conn_key</code></td><td>no</td><td>Hub host and device key, written by the app during setup</td></tr>
+  <tr><td><code>wifi_ssid</code>, <code>wifi_password</code>, <code>pin</code></td><td>no</td><td>WiFi credentials, setup PIN</td></tr>
+  <tr><td><code>sendConsumption</code>, <code>sendOperating</code></td><td>no</td><td>Cloud reporting switches</td></tr>
+</table></div>
+
+<h3>PRO endpoint: <code>GET /value</code></h3>
+<p>Returns a timestamp and the OBIS values 1.7.0 (power), 1.8.0/1.8.1/1.8.2 (import energy, total and tariffs) and 2.8.0 (export). It requires an <code>X-API-KEY</code> header (also accepted lowercase). Responses carry <code>Access-Control-Allow-Origin: *</code>. A wrong key gives 401, a malformed request 400.</p>
+
+<h2 id="live-data">Local live data</h2>
+<p>Older app versions read live values locally with <code>getConfig latest_data</code>. Around 2025 this began failing with <code>"Invalid Parameter"</code>, and community reports suspected a remote switch-off. The firmware shows otherwise: the key table no longer contains <code>latest_data</code> at all. It registers the reversed string <code>atad_tsetal</code> instead (and <code>tnerruc</code> for <code>current</code>). Both firmware builds examined do this.</p>
+<div class="table-wrap"><table>
+  <tr><th>Request</th><th>Response</th></tr>
+  <tr><td><code>getConfig latest_data</code></td><td>HTTP 500, <code>{"code":1,"message":"Invalid Parameter"}</code></td></tr>
+  <tr><td><code>getConfig atad_tsetal</code></td><td>HTTP 200, accepted</td></tr>
+</table></div>
+<p>The change survives a reboot without cloud access, so it is a firmware change, not a remote setting. <code>enableLocalConnect</code> reads <code>true</code> on the test unit.</p>
+<p><strong>Update rate.</strong> <code>MeterHandler::worker</code> drains the optical port's UART ring buffer, parses complete SML frames and then sleeps for <code>vTaskDelay(5)</code>, about 50 ms at ESP-IDF's default 100 Hz tick. Values therefore change as soon as the electricity meter sends a frame; most SML meters push every 1–4 seconds. The <code>frequency</code> setting (60 s) is the cloud upload interval and does not limit local reads.</p>
+<p><strong>Payload</strong> (verified on a live meter; values illustrative, meter number replaced):</p>
+<pre><code>getConfig atad_tsetal →
+[{"fc":0,"c":1,"t":1796700000,"m":"&lt;meter number&gt;","div":0,
+  "d":[{"o":"0100010800ff","v":"12345678"},   // 1.8.0 import, Wh
+       {"o":"0100010801ff","v":"0"},          // 1.8.1 tariff 1
+       {"o":"0100010802ff","v":"0"},          // 1.8.2 tariff 2
+       {"o":"0100020800ff","v":"0"}]},        // 2.8.0 export
+ {"fc":0,"c":2,"t":1796700000,
+  "d":[{"o":"0100100700ff","v":"512"}]}]      // 16.7.0 power, W
+
+getConfig tnerruc →  "0 1796700000 512 12345678 0 0 0"
+                     (?, unix time, power W, 1.8.0, 1.8.1, 1.8.2, 2.8.0)</code></pre>
+<p><strong>Measured rate:</strong> polling <code>tnerruc</code> for 60 s gave 52 new readings, one per meter frame (timestamps 1–2 s apart, about 1.15 s on average), with about 190 ms response time and no errors. Energy rose by about 12 Wh/min at about 600 W, which fits Wh units.</p>
+
+<h2 id="cloud">Cloud interface</h2>
+<figure class="flow">
+<svg viewBox="0 0 760 200" role="img" aria-label="Boot and cloud connection flow">
+  <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+  <g font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="13" fill="var(--text)" style="color: var(--muted)">
+    <rect x="10" y="70" width="130" height="56" rx="10" fill="var(--surface)" stroke="var(--border)"/>
+    <text x="75" y="95" text-anchor="middle" font-weight="600">Boot</text>
+    <text x="75" y="113" text-anchor="middle" fill="var(--muted)">NTP time sync</text>
+    <rect x="220" y="70" width="160" height="56" rx="10" fill="var(--surface)" stroke="var(--border)"/>
+    <text x="300" y="95" text-anchor="middle" font-weight="600">Stored hub + key</text>
+    <text x="300" y="113" text-anchor="middle" fill="var(--muted)">conn_host / conn_key</text>
+    <rect x="470" y="10" width="270" height="56" rx="10" fill="var(--accent-soft)" stroke="var(--accent)"/>
+    <text x="605" y="35" text-anchor="middle" font-weight="600">Azure IoT Hub (MQTT/TLS 8883)</text>
+    <text x="605" y="53" text-anchor="middle" fill="var(--muted)">telemetry, twin, direct methods</text>
+    <rect x="470" y="130" width="270" height="56" rx="10" fill="var(--surface)" stroke="var(--border)"/>
+    <text x="605" y="155" text-anchor="middle" font-weight="600">Azure DPS (fallback)</text>
+    <text x="605" y="173" text-anchor="middle" fill="var(--muted)">re-registers via idscope</text>
+    <line x1="140" y1="98" x2="216" y2="98" stroke="currentColor" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="380" y1="88" x2="466" y2="45" stroke="currentColor" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="380" y1="110" x2="466" y2="152" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+    <text x="384" y="52" fill="var(--muted)" font-size="12">normal</text>
+    <text x="386" y="150" fill="var(--muted)" font-size="12">hub fails</text>
+    <line x1="605" y1="130" x2="605" y2="70" stroke="currentColor" stroke-width="1.5" marker-end="url(#arr)"/>
+  </g>
+</svg>
+<figcaption>A normal boot connects straight to the stored hub. DPS is only used after a hub failure, on the next boot.</figcaption>
+</figure>
+<p>The device authenticates with a shared-access key (no client certificate) and verifies the server against embedded roots (DigiCert Global Root G2, Microsoft RSA Root 2017, an expired Baltimore CyberTrust root, and GoDaddy G2 for firmware downloads).</p>
+<div class="table-wrap"><table>
+  <tr><th>Channel</th><th>Content</th></tr>
+  <tr><td>Direct method <code>config</code></td><td><code>{"command":"config","payload":{…}}</code> sets <code>sendOperating</code>, <code>frequency</code>, <code>enableLocalConnect</code>, <code>pin</code>, <code>wifi_password</code>, <code>meter_protocol</code>, <code>multical_period</code>, <code>baud_rate</code>, <code>baud_config</code>, <code>dac_voltage</code>, <code>unsigned_activepower</code>, <code>apiKey</code>, <code>apiActiveFrom</code>, <code>apiActiveUntil</code></td></tr>
+  <tr><td>Twin desired: <code>update</code></td><td>Firmware update: <code>fwVersion</code>, <code>fwPackageURI</code>, <code>fwPackageCheckValue</code>, <code>fwPackageCheckValueSig</code>, <code>fwPackageCheckValueElf</code>, <code>fwForceDowngrade</code></td></tr>
+  <tr><td>Twin desired: settings</td><td><code>desired_mode</code> (<code>BASE</code>/<code>EXT</code>) and camelCase mirrors such as <code>meterId</code>, <code>baudRate</code>, <code>meterProtocolConfig</code>, <code>flashFreq</code>, <code>apiKey</code>, <code>clientcn</code></td></tr>
+  <tr><td>Cloud-to-device messages</td><td>Subscribed (<code>devices/+/messages/devicebound/#</code>)</td></tr>
+</table></div>
+
+<h2 id="pro">The paid <code>/value</code> API</h2>
+<p>The PRO endpoint is gated entirely on the device. The cloud pushes an <code>apiKey</code> together with a validity window (<code>apiActiveFrom</code>, <code>apiActiveUntil</code>) through the <code>config</code> method. <code>/value</code> compares the request header byte-for-byte with the stored key. Without PRO the stored key is empty, so no header can match. The key is not derived from the device ID, MAC or meter number.</p>
+<p>This write-up intentionally does not describe how to bypass the entitlement. For personal local access, the renamed live-data key above covers the same need.</p>
+
+<h2 id="security">Security findings</h2>
+<div class="table-wrap"><table>
+  <tr><th>#</th><th>Severity</th><th>Finding</th></tr>
+  <tr><td>1</td><td><span class="sev high">High</span></td><td><strong>No authentication on <code>/rpc</code>.</strong> Any device on the network can change cloud endpoints and keys, change the PRO entitlement, or trigger <code>reset</code> (factory reset).</td></tr>
+  <tr><td>2</td><td><span class="sev med">Medium</span></td><td><strong>No Host-header validation.</strong> Cross-site requests from a browser are blocked (JSON content type required, no CORS on <code>/rpc</code>), but DNS rebinding would let a malicious website reach the API through a browser on the LAN.</td></tr>
+  <tr><td>3</td><td><span class="sev med">Medium</span></td><td><strong>No flash encryption, Secure Boot or NVS encryption.</strong> With brief physical access, a UART dump exposes the WiFi password and the device's cloud credentials.</td></tr>
+  <tr><td>4</td><td><span class="sev low">Low</span></td><td><strong>Fixed fallback credential.</strong> A constant string is substituted when a WiFi credential is empty, probably the default setup-hotspot password. Unverified.</td></tr>
+  <tr><td>5</td><td><span class="sev info">Info</span></td><td><strong>Firmware updates look sound.</strong> Updates arrive only through the cloud twin, over HTTPS, with an RSA-2048 public key embedded for signature checks. <code>fwForceDowngrade</code> allows cloud-initiated downgrades. The full verification path was not traced.</td></tr>
+  <tr><td>6</td><td><span class="sev info">Info</span></td><td>Plain HTTP for all local traffic; the PRO API key travels unencrypted on the LAN.</td></tr>
+</table></div>
+
+<h2 id="recommendations">Recommendations</h2>
+<h3>For the vendor</h3>
+<ul>
+  <li>Add authentication to <code>/rpc</code> (e.g. the per-device key on the label) and validate the <code>Host</code> header.</li>
+  <li>Enable flash encryption and Secure Boot v2 for new production.</li>
+  <li>Offer a documented, free local read API, as the EU Data Act's access-to-data rights suggest for connected products.</li>
+</ul>
+<h3>For owners</h3>
+<ul>
+  <li>Put IoT devices on a separate network segment or guest WiFi so other devices can't reach the API.</li>
+  <li>Treat the device as untrusted hardware: anyone with physical access can read your WiFi password from it.</li>
+</ul>
+
+<h2 id="open">Open questions</h2>
+<ul>
+  <li>Format of the 8 MB <code>storage1</code> log (likely buffered readings with frame counters, resent after outages).</li>
+  <li>Whether <code>/value</code> enforces the <code>apiActiveFrom</code>/<code>apiActiveUntil</code> window.</li>
+  <li>The full OTA signature verification path (needs decompilation, e.g. Ghidra).</li>
+</ul>
+
+<footer>
+  <p>No firmware, keys or personal identifiers are included. Product names belong to their owners; this is independent research on a privately owned device for interoperability.</p>
+</footer>
+
+</main>
+</body>
+</html>

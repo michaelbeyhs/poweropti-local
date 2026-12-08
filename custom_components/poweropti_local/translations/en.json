@@ -1,0 +1,40 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "poweropti (local)",
+        "description": "Enter the IP address or hostname of your poweropti. Only read requests are sent; nothing on the device is changed.",
+        "data": { "host": "Host" }
+      },
+      "zeroconf_confirm": {
+        "title": "poweropti found",
+        "description": "Add the poweropti at {host}?"
+      }
+    },
+    "error": { "cannot_connect": "Could not read live data from the device. Check the address and that the read head is on the meter." },
+    "abort": {
+      "already_configured": "This poweropti is already configured.",
+      "cannot_connect": "Could not read live data from the device."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Polling",
+        "data": { "scan_interval": "Update interval (seconds)" }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "power": { "name": "Power" },
+      "energy_import": { "name": "Energy import" },
+      "energy_import_t1": { "name": "Energy import tariff 1" },
+      "energy_import_t2": { "name": "Energy import tariff 2" },
+      "energy_export": { "name": "Energy export" },
+      "last_reading": { "name": "Last reading" },
+      "rssi": { "name": "WiFi signal" }
+    }
+  }
+}

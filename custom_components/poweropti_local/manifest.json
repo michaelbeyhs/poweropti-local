@@ -1,0 +1,20 @@
+{
+  "domain": "poweropti_local",
+  "name": "poweropti (local)",
+  "codeowners": [
+    "@michaelbeyhs"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/michaelbeyhs/poweropti-local",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/michaelbeyhs/poweropti-local/issues",
+  "requirements": [],
+  "version": "0.1.0",
+  "zeroconf": [
+    {
+      "type": "_http._tcp.local.",
+      "name": "powerfox*"
+    }
+  ]
+}

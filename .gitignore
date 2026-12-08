@@ -1,0 +1,11 @@
+# Never commit firmware dumps, device secrets or consumption logs
+*.bin
+*.elf
+*.pem
+*.log
+secrets/
+firmware/
+reader/data/
+*.csv
+__pycache__/
+.DS_Store
