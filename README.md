@@ -151,6 +151,33 @@ starts once it has synced the clock with `pool.ntp.org`. Tested on firmware 2.0.
 So if you cut the poweropti off from the internet, leave NTP open (or answer `pool.ntp.org` with a local NTP server).
 Not tested yet: whether a device that is already running stops serving data when the internet drops later.
 
+**Which hosts do I block to keep it off the cloud (and away from updates)?**
+Block these two names in your router's DNS (e.g. answer them with `0.0.0.0`), and leave `pool.ntp.org` alone:
+
+| Host | Role | Block? |
+| --- | --- | --- |
+| `powerfox-powerfoxiothub-prod.azure-devices.net` | Azure IoT Hub: data upload, cloud commands, firmware update trigger | ✅ Block |
+| `global.azure-devices-provisioning.net` | Azure DPS: the device falls back to it when the hub is unreachable and re-registers | ✅ Block |
+| `pool.ntp.org` | Network time; the local API only starts after a time sync | ❌ Keep reachable |
+
+Example for dnsmasq / OpenWrt (`/etc/dnsmasq.conf` or a file in `/etc/dnsmasq.d/`):
+
+```
+address=/powerfox-powerfoxiothub-prod.azure-devices.net/0.0.0.0
+address=/global.azure-devices-provisioning.net/0.0.0.0
+```
+
+In Pi-hole or AdGuard Home, add the same two names to the blocklist. A DNS block only works if the poweropti uses your
+router as its DNS server (it takes it from DHCP).
+
+Notes:
+- The hub name is the one my device was provisioned to. If yours differs, check your router's DNS log for
+  `*.azure-devices.net` lookups from the poweropti's IP.
+- Firmware updates are started by a cloud command over the IoT Hub, so with the hub blocked the device never hears about
+  an update. The firmware download URL itself comes with that command and isn't fixed in the firmware.
+- With the cloud blocked, the powerfox app and portal show no data, and PRO features stop. Local access keeps working.
+- Undo it by removing the two lines; the device reconnects within a few minutes (about 140 s in my test).
+
 **Will it interfere with the powerfox app?**
 No. It only reads; the device's cloud connection is untouched.
 

@@ -131,6 +131,7 @@ footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--border
   <tr><td>NTP unblocked, cloud still blocked</td><td>Port 80 opened about 35 s later and served live data</td></tr>
 </table></div>
 <p>So the local API depends on network time, not on the powerfox cloud. After the block was lifted the hub session returned within 140 s. Not yet tested: a running device losing internet later.</p>
+<p><strong>Keeping it off the cloud.</strong> Block <code>powerfox-powerfoxiothub-prod.azure-devices.net</code> (IoT Hub: uploads, commands, update trigger) and <code>global.azure-devices-provisioning.net</code> (DPS fallback) in your router's DNS, and keep <code>pool.ntp.org</code> reachable. Firmware updates are triggered over the hub, so a blocked hub also means no updates. The hub name is the one this unit was provisioned to; check your DNS log for <code>*.azure-devices.net</code> if yours differs.</p>
 <p><strong>Payload</strong> (verified on a live meter; values illustrative, meter number replaced):</p>
 <figure class="hero-img"><img src="images/architecture.svg" alt="Electricity meter to poweropti to Home Assistant over the LAN; cloud unchanged" width="1000" height="340"></figure>
 <pre><code>getConfig atad_tsetal →
